@@ -1,8 +1,10 @@
 # Tandem
 
-Tandem is a shared project workspace for small teams. Assign a task, discuss it on the card, and move it from **To do** through **In progress** and **In review** to **Done**. Teammates see changes without refreshing the page.
+[![Watch a task move between teammates in Tandem (0:45)](docs/walkthrough-cover.png)](https://cdn.jsdelivr.net/gh/WebDesigner019/CodeAlpha_Tandem@d9d84fc/docs/walkthrough.mp4)
 
-![Tandem project board showing assignees, priorities, and due dates](docs/desktop.png)
+**[▶ Watch the walkthrough · 0:45](https://cdn.jsdelivr.net/gh/WebDesigner019/CodeAlpha_Tandem@d9d84fc/docs/walkthrough.mp4)** &nbsp; · &nbsp; [MP4 in this repository](docs/walkthrough.mp4) &nbsp; · &nbsp; [Desktop screenshot](docs/desktop.png)
+
+Tandem is a shared project workspace for small teams. Assign a task, discuss it on the card, and move it from **To do** through **In progress** and **In review** to **Done**. Teammates see changes without refreshing the page.
 
 [First project](docs/welcome.png) · [Task assignment](docs/assign.png) · [Discussion](docs/comments.png) · [List view](docs/list.png) · [Mobile board](docs/mobile.png)
 
