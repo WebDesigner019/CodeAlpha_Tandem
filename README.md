@@ -1,83 +1,95 @@
 # Tandem
 
-A collaborative project workspace for small teams, built for CodeAlpha Full Stack Development, Task 3.
+Tandem is a shared project workspace for small teams. Assign a task, discuss it on the card, and move it from **To do** through **In progress** and **In review** to **Done**. Teammates see changes without refreshing the page.
 
-![Studio launch project](docs/desktop.png)
+![Tandem project board showing assignees, priorities, and due dates](docs/desktop.png)
+
+[First project](docs/welcome.png) · [Task assignment](docs/assign.png) · [Discussion](docs/comments.png) · [List view](docs/list.png) · [Mobile board](docs/mobile.png)
+
+## When two teammates edit the same task
+
+Alice and Ben both open version 1 of a task. Ben marks it **Done**. Alice still has her original form open and moves it to **In review**. Which update should the board keep?
+
+Tandem keeps Ben’s change. Each edit carries the version the person opened. After Ben saves, the stored version becomes 2. Alice’s request still carries version 1, so the API returns **HTTP 409 Conflict** and asks her to reopen the task. She can review the latest version before deciding what to change.
+
+The [two-session integration test](test.js) reproduces this sequence and checks that the task stays Done and the original comment survives. The same version check applies to deletion.
+
+## Live collaboration
+
+The browser sends edits as JSON over HTTP. Each open project also maintains a **Server-Sent Events** connection. When a member changes a task, the server sends a short change signal to that project’s connected clients.
+
+```mermaid
+sequenceDiagram
+    participant Ben
+    participant API as Express API
+    participant DB as SQLite
+    participant Alice
+    Ben->>API: Save task with version 1
+    API->>DB: Check membership and task version
+    API->>DB: Save Done and increment version
+    API-->>Alice: Project changed (SSE)
+    Alice->>API: Request latest board
+    API-->>Alice: Members, tasks and comments
+    Alice->>API: Submit open form with version 1
+    API-->>Alice: 409 Conflict
+```
+
+Clients fetch a fresh board after a signal or reconnection. That gives the [browser](public/board.js) one way to recover current state and lets the [API](server.js) recheck membership on each read. The trade-off is a full board fetch for every change. The event connections live in one Node process, which suits small teams. Multiple instances would need a shared way to distribute events.
+
+## Technology and architecture
+
+| Layer | Implementation | Responsibility |
+| --- | --- | --- |
+| Interface | HTML, CSS, JavaScript ES modules | [Board and list views, task editing, discussion, search, and filtering](public/board.js) |
+| Interaction | Native drag and drop, HTML dialogs, form controls | [Keyboard and touchscreen alternatives](public/ui.js) for working with tasks |
+| API | Node.js, Express 5 | [Project membership, assignments, invitations, comments, and version checks](server.js) |
+| Live updates | EventSource and Server-Sent Events | Project-specific change notifications and refresh on reconnect |
+| Persistence | SQLite via node:sqlite | Users, sessions, projects, memberships, tasks, and comments |
+| Identity | Node crypto and HTTP-only cookies | [Salted scrypt password hashes, token digests, session expiry, and request validation](core.js) |
+| Visual system | DM Sans, Lucide, CSS | [Responsive layouts](public/style.css) and a [local SVG sprite](icons.mjs) |
+| Verification | node:test, node:assert, fetch | [Integration tests](test.js) using two independent sessions and an in-memory database |
+
+## Access and ownership
+
+- **Project owners** issue a single-use invitation valid for 24 hours. Generating a new code replaces the previous one. SQLite stores a digest of the code. Joining adds the member and consumes the invitation in one transaction.
+- **Project members** can create, edit, discuss, and delete tasks. Assignees must belong to the project. Deleting a task removes its comments.
+- **Project boundaries** apply to board reads, event streams, and writes. Each task lookup includes the project ID, so membership in one workspace does not grant access to another.
 
 ## Run locally
 
-Use Node.js 22.16 or newer with npm. No API keys, hosted services or email setup are needed. Some Node versions print an experimental warning for SQLite.
+Use Node.js 22.16 or later and npm. The repository pins Node 24.
 
 ```sh
 npm ci
+npm test
 npm start
 ```
 
-Open [Tandem on port 4312](http://127.0.0.1:4312). **Explore a sample board** creates a separate demo account and nine starter tasks. It is intended for a quick tour. Signing out ends your access to that generated account. Create an account with a sample email and unique demo password for a workspace you can reopen.
+Open [Tandem](http://127.0.0.1:4312). The app creates `tandem.sqlite` on first use. Set `DB_PATH` to choose another file or `PORT` to change the port.
 
-[Sign-in](docs/signin.png) · [First project](docs/welcome.png) · [Assignment](docs/assign.png) · [Comments](docs/comments.png) · [List](docs/list.png) · [Mobile](docs/mobile.png)
+To see a handoff, open a project in one browser window and invite a second account in a private window. Assign a task to that account, open **My tasks**, and change its status. The first window updates automatically.
 
-## Try collaboration
+<details>
+<summary>HTTP API reference</summary>
 
-1. Register in a regular browser window. Create a project or choose **Try sample board**.
-2. Select **Invite** and generate a code. It works once, expires after 24 hours and is replaced if you generate another.
-3. Open the same local URL in a private window. Register with a different sample email, select **Join project** and paste the code.
-4. In the first window, create a task and choose the second account as assignee. Set a priority, label and optional deadline.
-5. In the private window, select **My tasks**, open the card, add a comment and change its status. Save and watch the first board update.
-6. Drag a card across columns or use the status field with a keyboard or touchscreen. Switch to the list and try the priority and text filters.
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/me` | Current account |
+| POST | `/api/register`, `/api/login`, `/api/logout` | Account and session management |
+| GET, POST | `/api/projects` | List accessible projects or create one |
+| POST | `/api/projects/:id/invite`, `/api/join` | Issue or redeem an invitation |
+| GET | `/api/projects/:id` | Members, tasks, and comments |
+| GET | `/api/projects/:id/stream` | Project event stream |
+| POST | `/api/projects/:id/tasks` | Create a task |
+| POST | `/api/projects/:id/tasks/:task` | Update or move a task |
+| POST | `/api/projects/:id/tasks/:task/comments` | Add a comment |
+| POST | `/api/projects/:id/tasks/:task/delete` | Delete a task |
+| GET | `/healthz` | Check the database connection |
 
-**All tasks** and **My tasks** apply to the selected project. Press / to focus search. Search covers the title, description, label and assignee. Owners manage invitations. All members can create, edit, discuss and delete tasks. Deleting a task also deletes its comments.
+POST requests use JSON and the `X-Requested-With: tandem` header. Updates and deletions must include the current task version.
 
-## Product and brand
+</details>
 
-Tandem keeps the handoff between teammates visible. Ownership, deadlines and priority appear on the card. Discussion stays with the task. The paired strokes in the mark and the interlocking forms on the sign-in screen echo the collaboration theme. A neutral canvas, violet actions, text labels and four stage indicators keep the board readable. The layout switches to a single column on small screens.
+---
 
-## Architecture
-
-- The browser uses HTML, CSS, JavaScript modules, local DM Sans fonts and Lucide icons. The last project is remembered per account. Other workspace data lives in SQLite.
-- `core.js` supplies Express middleware, validation, salted scrypt hashes, HTTP-only session cookies and database helpers. `server.js` implements projects, membership, tasks, invitations and comments.
-- The SQLite schema relates users and projects through a membership table. The server verifies membership on every project route and checks each assignee. Comments reference a task and an author. Versioned updates reject stale edits with HTTP 409.
-- The API sends a change signal over a project-specific Server-Sent Events stream. Clients fetch an authorized snapshot after a change or reconnection. Normal edits use HTTP. This avoids a separate messaging service for a single-process local demo.
-- `tandem.sqlite` and journal files are excluded from version control. Even sample projects persist until the local database is retired.
-
-| Route | Purpose |
-| --- | --- |
-| GET /api/me | Current account |
-| POST /api/register, /api/login, /api/logout | Sessions |
-| GET or POST /api/projects | List accessible projects or create one |
-| POST /api/projects/:id/invite, /api/join | Generate and redeem a single-use invitation |
-| GET /api/projects/:id | Team, tasks and discussion |
-| GET /api/projects/:id/stream | Live change notifications |
-| POST /api/projects/:id/tasks | Create a task |
-| POST /api/projects/:id/tasks/:task | Edit or move a task |
-| POST /api/projects/:id/tasks/:task/comments | Add a comment |
-| POST /api/projects/:id/tasks/:task/delete | Delete a versioned task |
-
-POST requests use JSON and the `X-Requested-With: tandem` header.
-
-## Tests and deployment
-
-`npm test` runs the integration flow with two independent sessions against an in-memory database. It checks private projects, invitation reuse, assigned users, unauthorized access, stale edits, comments and deletion.
-
-### Hosting configuration
-
-The app listens on 127.0.0.1 by default. Use Node 24 LTS. The local startup command is npm start. The health endpoint is GET /healthz.
-
-For a future [Render web service](https://render.com/docs/web-services), use npm ci as the build command, npm start as the start command and /healthz as the health path. Mount a [persistent disk](https://render.com/docs/disks) at /var/data before taking public traffic. Only files on the disk persist across redeployments. A free instance cannot preserve this SQLite database. Run one instance.
-
-| Variable | Hosted value |
-| --- | --- |
-| NODE_ENV | production |
-| HOST | 0.0.0.0 |
-| PORT | Assigned by host |
-| DB_PATH | /var/data/tandem.sqlite |
-| PUBLIC_ORIGIN | The exact HTTPS origin without a path. On Render the app defaults to RENDER_EXTERNAL_URL. |
-| TRUST_PROXY | 1 only if the app is behind a single trusted proxy that sets forwarding headers. Otherwise leave unset. |
-
-Use HTTPS and start with a fresh database. Keep database files, customer or team data and credentials out of version control. Back up SQLite using a consistent database backup. Enable public registration only when you are ready to handle account data. Production mode requires an HTTPS origin and sets Secure, HttpOnly, SameSite=Strict session cookies. Configure ingress limits before opening the service to the public.
-
-Allow long-lived HTTP connections and disable buffering on the event stream. A single process distributes project updates in memory. Before a public launch, plan cleanup for generated sample accounts.
-
-### Assets
-
-All artwork is supplied with this repository. The local Lucide SVG sprite includes its license. Rebuild it with node icons.mjs after updating the icon list. Fonts are served locally from Fontsource.
+Built by [WebDesigner019](https://github.com/WebDesigner019) during the CodeAlpha Full Stack Development internship.
