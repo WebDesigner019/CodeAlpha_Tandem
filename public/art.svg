@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 700">
+<defs>
+ <pattern id="stripes" width="46" height="46" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+ <rect width="46" height="46" fill="#d9f695"/><rect width="10" height="46" fill="#20223e"/>
+ </pattern>
+</defs>
+<rect width="600" height="700" fill="#5546df"/>
+<circle cx="316" cy="370" r="200" fill="#f9b7cd"/>
+<g transform="rotate(31 300 350)">
+<rect x="70" y="70" width="215" height="560" rx="108" fill="#20223e"/>
+<rect x="141" y="142" width="73" height="416" rx="37" fill="#ffa363"/>
+<rect x="315" y="70" width="215" height="560" rx="108" fill="url(#stripes)"/>
+<rect x="390" y="142" width="65" height="416" rx="33" fill="#20223e"/>
+<path d="M70 350h460" stroke="#f9b7cd" stroke-width="92"/>
+<path d="M70 350h460" stroke="#20223e" stroke-width="9" stroke-dasharray="8 16"/>
+</g>
+<path d="M116 44Q116 140 210 140Q116 140 116 236Q116 140 22 140Q116 140 116 44M500 454Q500 560 590 560Q500 560 500 666Q500 560 410 560Q500 560 500 454" fill="white"/>
+</svg>

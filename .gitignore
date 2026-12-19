@@ -1,0 +1,10 @@
+node_modules/
+*.sqlite*
+*.db*
+data/
+*.pem
+*.key
+*.log
+.env*
+.21st/
+.playwright-cli/
